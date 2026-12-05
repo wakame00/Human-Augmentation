@@ -14,7 +14,7 @@ Minecraft（NeoForge 1.21.1）向けの人体改造Modです。手術設備を�
 
 開発中（バージョン 1.0.0）。身体データ、T1パーツ、手術UI、DNAサンプラー、T1/T2設備の試作、T4/T5の積層試作まで実装済み。箱型マルチブロック、手術の本格実行処理、DNAの形質発現などは未実装です。
 
-仕様や開発資料は [開発資料の一覧](docs/README.md) から参照できます。
+仕様や開発資料は [開発資料の一覧](https://github.com/wakame00/ai-shared-memory/blob/main/memory/projects/human-augmentation-docs/docs/README.md) から参照できます。
 
 ## 動作環境
 
