@@ -43,3 +43,6 @@ run/
 **/src/generated/**/.cache/
 repo/
 !**/src/**/repo/
+
+# Local temporary files
+/tmp/
