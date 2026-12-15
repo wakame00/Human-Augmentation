@@ -6,7 +6,10 @@ import com.wakame.humanaugmentation.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.Containers;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -53,8 +56,22 @@ public final class DnaAnalyzerBlock extends BaseEntityBlock {
     }
 
     @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState replacement, boolean moved) {
+        if (!level.isClientSide() && !state.is(replacement.getBlock())
+                && level.getBlockEntity(pos) instanceof DnaAnalyzerBlockEntity analyzer) {
+            var inventory = analyzer.inventory();
+            for (int slot = 0; slot < inventory.getSlots(); slot++) {
+                ItemStack drop = inventory.extractItem(slot, inventory.getStackInSlot(slot).getCount(), false);
+                if (!drop.isEmpty()) Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), drop);
+            }
+        }
+        super.onRemove(state, level, pos, replacement, moved);
+    }
+
+    @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                                Player player, InteractionHand hand, BlockHitResult hit) {
+        if (stack.isEmpty()) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         if (!(level.getBlockEntity(pos) instanceof DnaAnalyzerBlockEntity analyzer))
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         if (level.isClientSide()) return ItemInteractionResult.SUCCESS;
@@ -82,18 +99,13 @@ public final class DnaAnalyzerBlock extends BaseEntityBlock {
             if (player.isShiftKeyDown()) {
                 ItemStack extracted = analyzer.extractForPlayer();
                 if (!extracted.isEmpty() && !player.getInventory().add(extracted)) player.drop(extracted, false);
-            } else {
-                player.displayClientMessage(Component.translatable("message.humanaugmentation.dna_analyzer_detailed_status",
-                        analyzer.energy().getEnergyStored(), analyzer.stageName(), analyzer.progress(),
-                        analyzer.requiredProgress(), analyzer.waitingFor(),
-                        stackName(analyzer.displayStack(0)), stackName(analyzer.displayStack(1)),
-                        stackName(analyzer.displayStack(2))), true);
+            } else if (player instanceof ServerPlayer serverPlayer) {
+                serverPlayer.openMenu(new SimpleMenuProvider(
+                        (id, inventory, ignored) -> new DnaAnalyzerMenu(id, inventory, analyzer),
+                        Component.translatable("block.humanaugmentation.dna_analyzer")), pos);
             }
         }
         return InteractionResult.sidedSuccess(level.isClientSide());
     }
 
-    private static Component stackName(ItemStack stack) {
-        return stack.isEmpty() ? Component.literal("-") : stack.getHoverName();
-    }
 }

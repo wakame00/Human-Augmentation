@@ -2,6 +2,8 @@ package com.wakame.humanaugmentation.registry;
 
 import com.wakame.humanaugmentation.HumanAugmentation;
 import com.wakame.humanaugmentation.surgery.CombustionPowerInputBlockEntity;
+import com.wakame.humanaugmentation.surgery.CombustionPowerInputBlock;
+import com.wakame.humanaugmentation.surgery.SurgeryTableBlockEntity;
 import com.wakame.humanaugmentation.dna.DnaAnalyzerBlockEntity;
 import com.wakame.humanaugmentation.dna.CreativeFeSourceBlockEntity;
 import net.minecraft.core.registries.Registries;
@@ -26,6 +28,11 @@ public final class ModBlockEntities {
             TYPES.register("creative_fe_source", () -> BlockEntityType.Builder.of(
                     CreativeFeSourceBlockEntity::new, ModBlocks.CREATIVE_FE_SOURCE.get()).build(null));
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SurgeryTableBlockEntity>> SURGERY_TABLE =
+            TYPES.register("surgery_table", () -> BlockEntityType.Builder.of(SurgeryTableBlockEntity::new,
+                    ModBlocks.SURGERY_TABLE.get(), ModBlocks.SURGERY_TABLE_T2.get(), ModBlocks.SURGERY_TABLE_T3.get(),
+                    ModBlocks.SURGERY_TABLE_T4.get(), ModBlocks.SURGERY_TABLE_T5.get()).build(null));
+
     private ModBlockEntities() {}
 
     public static void register(IEventBus bus) {
@@ -36,10 +43,13 @@ public final class ModBlockEntities {
     private static void registerCapabilities(RegisterCapabilitiesEvent event) {
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, COMBUSTION_POWER_INPUT.get(),
                 (input, side) -> input.inventory());
+        event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, COMBUSTION_POWER_INPUT.get(),
+                (input, side) -> side == input.getBlockState().getValue(CombustionPowerInputBlock.FACING)
+                        ? input.output() : null);
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, DNA_ANALYZER.get(),
                 (analyzer, side) -> analyzer.inventory());
         event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, DNA_ANALYZER.get(),
-                (analyzer, side) -> analyzer.energy());
+                (analyzer, side) -> analyzer.powerInput());
         event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, CREATIVE_FE_SOURCE.get(),
                 (source, side) -> source.energy());
     }

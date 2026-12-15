@@ -135,8 +135,9 @@ public final class SurgeryLayout {
             case ORGANS -> bonus == 0 ? 104 : 184;
             case TORSO -> bonus == 0 ? 104 : 184;
             case SKIN -> bonus == 0 ? 120 : 172;
-            case RIGHT_ARM, LEFT_ARM -> 166;
-            case RIGHT_LEG, LEFT_LEG -> bonus == 0 ? 120 : 156;
+            // Free columns flanking each extremity in the last row of the paired layout.
+            case LEFT_ARM, LEFT_LEG -> bonus == 0 ? 90 : 126;
+            case RIGHT_ARM, RIGHT_LEG -> bonus == 0 ? 150 : 186;
         };
     }
 
@@ -145,8 +146,7 @@ public final class SurgeryLayout {
             case ORGANS -> bonus == 0 ? 108 : 46;
             case TORSO -> 76;
             case SKIN -> 76;
-            case RIGHT_ARM, LEFT_ARM -> bonus == 0 ? 42 : 78;
-            case RIGHT_LEG, LEFT_LEG -> 104;
+            case RIGHT_ARM, LEFT_ARM, RIGHT_LEG, LEFT_LEG -> 128;
         };
     }
 

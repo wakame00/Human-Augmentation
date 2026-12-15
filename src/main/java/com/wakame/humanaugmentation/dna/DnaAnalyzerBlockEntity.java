@@ -25,13 +25,15 @@ public final class DnaAnalyzerBlockEntity extends BlockEntity {
     private final StoredEnergy energy = new StoredEnergy();
     private final ItemStackHandler inventory = new ItemStackHandler(3) {
         @Override public boolean isItemValid(int slot, ItemStack stack) {
-            if (slot == 0) return stack.is(ModItems.DNA_SAMPLE.get());
+            if (slot == 0) return stack.is(ModItems.DNA_SAMPLE.get())
+                    && stack.get(ModDataComponents.DNA_SOURCE) != null;
             if (slot == 1) return stack.is(ModItems.DNA_EXTRACTION_REAGENT.get())
                     || stack.is(ModItems.DNA_AMPLIFICATION_MIX.get()) || stack.is(ModItems.STERILE_SYRINGE.get());
             return false;
         }
-        @Override public int getSlotLimit(int slot) { return slot == 2 ? 1 : 16; }
+        @Override public int getSlotLimit(int slot) { return slot == 1 ? 16 : 1; }
         @Override protected void onContentsChanged(int slot) {
+            if (slot == 0) progress = 0;
             setChanged();
             syncClient();
         }
@@ -41,13 +43,22 @@ public final class DnaAnalyzerBlockEntity extends BlockEntity {
         super(ModBlockEntities.DNA_ANALYZER.get(), pos, state);
     }
     public EnergyStorage energy() { return energy; }
+    public net.neoforged.neoforge.energy.IEnergyStorage powerInput() { return powerInput; }
+    private final net.neoforged.neoforge.energy.IEnergyStorage powerInput = new net.neoforged.neoforge.energy.IEnergyStorage() {
+        @Override public int receiveEnergy(int amount, boolean simulate) { return energy.receiveEnergy(amount, simulate); }
+        @Override public int extractEnergy(int amount, boolean simulate) { return 0; }
+        @Override public int getEnergyStored() { return energy.getEnergyStored(); }
+        @Override public int getMaxEnergyStored() { return energy.getMaxEnergyStored(); }
+        @Override public boolean canExtract() { return false; }
+        @Override public boolean canReceive() { return true; }
+    };
     public ItemStackHandler inventory() { return inventory; }
     public ItemStack displayStack(int slot) { return inventory.getStackInSlot(slot); }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, DnaAnalyzerBlockEntity analyzer) {
-        analyzer.pullEnergy(level, pos);
         ItemStack sample = analyzer.inventory.getStackInSlot(0);
-        if (sample.isEmpty() || sample.get(ModDataComponents.DNA_SOURCE) == null) {
+        // Older saves can contain stacks of samples. Keep them retrievable, never process a batch for one reagent.
+        if (sample.getCount() != 1 || !analyzer.inventory.isItemValid(0, sample)) {
             analyzer.progress = 0;
             return;
         }
@@ -60,16 +71,16 @@ public final class DnaAnalyzerBlockEntity extends BlockEntity {
         if (stage == 0 && !reagent.is(ModItems.DNA_EXTRACTION_REAGENT.get())) return;
         if (stage == 1 && !reagent.is(ModItems.DNA_AMPLIFICATION_MIX.get())) return;
         int total = switch (stage) { case 0 -> 2_000; case 1 -> 4_000; default -> 8_000; };
+        analyzer.pullEnergy(level, pos, total - analyzer.progress);
         int use = Math.min(FE_PER_TICK, total - analyzer.progress);
         if (analyzer.energy.extractEnergy(use, true) != use) return;
         analyzer.energy.extractEnergy(use, false);
         analyzer.progress += use;
         if (analyzer.progress >= total) {
             if (stage <= 1) analyzer.inventory.extractItem(1, 1, false);
-            sample.set(ModDataComponents.DNA_STAGE, stage + 1);
-            analyzer.progress = 0;
-            analyzer.setChanged();
-            analyzer.syncClient();
+            ItemStack processed = sample.copy();
+            processed.set(ModDataComponents.DNA_STAGE, stage + 1);
+            analyzer.inventory.setStackInSlot(0, processed);
         }
     }
 
@@ -85,15 +96,14 @@ public final class DnaAnalyzerBlockEntity extends BlockEntity {
         setChanged();
     }
 
-    private void pullEnergy(Level level, BlockPos pos) {
+    private void pullEnergy(Level level, BlockPos pos, int remaining) {
         for (Direction direction : Direction.values()) {
-            if (energy.getEnergyStored() >= energy.getMaxEnergyStored()) break;
+            int needed = remaining - energy.getEnergyStored();
+            if (needed <= 0) break;
             var other = level.getCapability(Capabilities.EnergyStorage.BLOCK, pos.relative(direction), direction.getOpposite());
             if (other == null || !other.canExtract()) continue;
-            int request = Math.min(1_000, energy.getMaxEnergyStored() - energy.getEnergyStored());
-            int simulated = other.extractEnergy(request, true);
-            int accepted = energy.receiveEnergy(simulated, false);
-            if (accepted > 0) other.extractEnergy(accepted, false);
+            int request = energy.receiveEnergy(Math.min(Math.max(FE_PER_TICK, needed), 1_000), true);
+            if (request > 0) energy.receiveEnergy(other.extractEnergy(request, false), false);
         }
     }
 
@@ -130,7 +140,8 @@ public final class DnaAnalyzerBlockEntity extends BlockEntity {
     public String waitingFor() {
         ItemStack sample = inventory.getStackInSlot(0);
         if (sample.isEmpty()) return "DNA_SAMPLE";
-        if (sample.get(ModDataComponents.DNA_SOURCE) == null) return "VALID_DNA_SAMPLE";
+        if (sample.getCount() > 1) return "SINGLE_SAMPLE";
+        if (!inventory.isItemValid(0, sample)) return "VALID_DNA_SAMPLE";
         int stage = sample.getOrDefault(ModDataComponents.DNA_STAGE, 0);
         ItemStack reagent = inventory.getStackInSlot(1);
         if (stage == 0 && !reagent.is(ModItems.DNA_EXTRACTION_REAGENT.get())) return "EXTRACTION_REAGENT";
@@ -172,7 +183,7 @@ public final class DnaAnalyzerBlockEntity extends BlockEntity {
         super.loadAdditional(tag, registries);
         if (tag.contains("inventory")) inventory.deserializeNBT(registries, tag.getCompound("inventory"));
         energy.setStored(tag.getInt("energy"));
-        progress = Math.max(0, tag.getInt("progress"));
+        progress = Math.max(0, Math.min(Math.max(0, requiredProgress() - 1), tag.getInt("progress")));
     }
 
     private final class StoredEnergy extends EnergyStorage {

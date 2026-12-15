@@ -12,6 +12,7 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.inventory.ClickType;
 
 public final class SurgeryScreen extends AbstractContainerScreen<SurgeryMenu> {
     private static final BodyRegion[] DISPLAY_TABS = {
@@ -29,6 +30,8 @@ public final class SurgeryScreen extends AbstractContainerScreen<SurgeryMenu> {
     private static final int STABILITY_LABEL = 0xFF55FF55;
     private static final int VALUE_TEXT = 0xFFFFFFFF;
     private static final int TEXT = 0xFFE0F7FA;
+
+    private boolean consumeSurgeryRelease;
 
     public SurgeryScreen(SurgeryMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -54,7 +57,26 @@ public final class SurgeryScreen extends AbstractContainerScreen<SurgeryMenu> {
         drawSlotGhosts(graphics);
         drawStatusPanel(graphics, mouseX - leftPos, mouseY - topPos);
         drawInventorySlots(graphics);
+        if (!menu.isPreviewTerminal()) drawSurgeryControls(graphics);
         drawTargetCorners(graphics, 10, 38, 78, 147);
+    }
+
+    private void drawSurgeryControls(GuiGraphics graphics) {
+        if (!menu.hasSurgeryPlan()) {
+            graphics.drawCenteredString(font, Component.translatable("screen.humanaugmentation.surgery_select"),
+                    leftPos + 265, topPos + 181, TEXT);
+            return;
+        }
+        var slot = menu.slots.get(menu.plannedSurgerySlot());
+        if (slot.isActive()) drawTargetCorners(graphics, slot.x - 2, slot.y - 2, slot.x + 18, slot.y + 18);
+        panel(graphics, 236, 174, 294, 197);
+        panel(graphics, 236, 200, 294, 220);
+        graphics.drawCenteredString(font, Component.translatable("screen.humanaugmentation.surgery_execute"),
+                leftPos + 265, topPos + 177, TEXT);
+        graphics.drawCenteredString(font, menu.plannedSurgeryCost() + " SP", leftPos + 265, topPos + 187,
+                menu.storedSp() >= menu.plannedSurgeryCost() ? GREEN : RED);
+        graphics.drawCenteredString(font, Component.translatable("screen.humanaugmentation.surgery_cancel"),
+                leftPos + 265, topPos + 205, TEXT);
     }
 
     private void drawGrid(GuiGraphics graphics) {
@@ -145,10 +167,11 @@ public final class SurgeryScreen extends AbstractContainerScreen<SurgeryMenu> {
             }
         }
         if (menu.selectedLayer() == 2 && menu.surgeryTier() >= 5) {
-            for (int bonus = 0; bonus < 2; bonus++) {
-                slotFrame(graphics,
-                        SurgeryLayout.thirdLayerBonusX(menu.selectedRegion(), bonus) - 1,
-                        SurgeryLayout.thirdLayerBonusY(menu.selectedRegion(), bonus) - 1, true);
+            for (BodyRegion region : BodyRegion.values()) {
+                for (int bonus = 0; bonus < 2; bonus++) {
+                    var slot = menu.getSlot(menu.thirdLayerBonusIndex(region, bonus));
+                    if (slot.isActive()) slotFrame(graphics, slot.x - 1, slot.y - 1, true);
+                }
             }
         }
         if (!menu.usesCombinedLimbLayout() || menu.selectedRegion().limb() == null) {
@@ -378,7 +401,6 @@ public final class SurgeryScreen extends AbstractContainerScreen<SurgeryMenu> {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics, mouseX, mouseY, partialTick);
         super.render(graphics, mouseX, mouseY, partialTick);
         renderTooltip(graphics, mouseX, mouseY);
         if (hoveredSlot != null && !menu.getCarried().isEmpty()) {
@@ -394,6 +416,15 @@ public final class SurgeryScreen extends AbstractContainerScreen<SurgeryMenu> {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         double x = mouseX - leftPos;
         double y = mouseY - topPos;
+        if (button == 0 && menu.hasSurgeryPlan() && Minecraft.getInstance().gameMode != null) {
+            int action = inside(x, y, 236, 174, 294, 197) ? SurgeryMenu.EXECUTE_SURGERY
+                    : inside(x, y, 236, 200, 294, 220) ? SurgeryMenu.CANCEL_SURGERY : -1;
+            if (action != -1) {
+                Minecraft.getInstance().gameMode.handleInventoryButtonClick(menu.containerId, action);
+                consumeSurgeryRelease = true;
+                return true;
+            }
+        }
         int tabX = 75;
         for (BodyRegion region : DISPLAY_TABS) {
             if (inside(x, y, tabX, 8, tabX + 42, 26)) {
@@ -414,7 +445,26 @@ public final class SurgeryScreen extends AbstractContainerScreen<SurgeryMenu> {
                 layerX += 20;
             }
         }
+        if (button == 0 && !menu.isPreviewTerminal() && minecraft.gameMode != null && minecraft.player != null) {
+            for (var slot : menu.slots) {
+                if (menu.isBodySlot(slot.index) && slot.isActive()
+                        && inside(x, y, slot.x, slot.y, slot.x + 16, slot.y + 16)) {
+                    minecraft.gameMode.handleInventoryMouseClick(menu.containerId, slot.index, button, ClickType.PICKUP, minecraft.player);
+                    consumeSurgeryRelease = true;
+                    return true;
+                }
+            }
+        }
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (button == 0 && consumeSurgeryRelease) {
+            consumeSurgeryRelease = false;
+            return true;
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
     }
 
     private static boolean inside(double x, double y, int x1, int y1, int x2, int y2) {

@@ -9,14 +9,28 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.ItemStackHandler;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 
 public final class CombustionPowerInputBlockEntity extends BlockEntity {
     public static final int TIER = 1;
-    public static final int CAPACITY = 1_000;
+    public static final int CAPACITY = 30_000;
+    private static final int FE_PER_SP = 10;
     private int storedSp;
     private int burnRemaining;
     private int burnDuration;
     private int generationProgress;
+    private final IEnergyStorage output = new IEnergyStorage() {
+        @Override public int receiveEnergy(int amount, boolean simulate) { return 0; }
+        @Override public int extractEnergy(int amount, boolean simulate) {
+            int sp = Math.min(storedSp, Math.max(0, amount) / FE_PER_SP);
+            if (!simulate && sp > 0) consumeSp(sp);
+            return sp * FE_PER_SP;
+        }
+        @Override public int getEnergyStored() { return storedSp * FE_PER_SP; }
+        @Override public int getMaxEnergyStored() { return CAPACITY * FE_PER_SP; }
+        @Override public boolean canExtract() { return true; }
+        @Override public boolean canReceive() { return false; }
+    };
     private final ItemStackHandler inventory = new ItemStackHandler(3) {
         @Override public boolean isItemValid(int slot, ItemStack stack) {
             return slot == 0 && stack.getBurnTime(null) > 0;
@@ -33,6 +47,20 @@ public final class CombustionPowerInputBlockEntity extends BlockEntity {
     public int burnRemaining() { return burnRemaining; }
     public int burnDuration() { return burnDuration; }
     public ItemStackHandler inventory() { return inventory; }
+    public IEnergyStorage output() { return output; }
+
+    private boolean canReturn(ItemStack remaining) {
+        if (remaining.isEmpty()) return true;
+        ItemStack current = inventory.getStackInSlot(1);
+        return current.isEmpty() || ItemStack.isSameItemSameComponents(current, remaining)
+                && current.getCount() + remaining.getCount() <= current.getMaxStackSize();
+    }
+
+    private void returnContainer(ItemStack remaining) {
+        if (remaining.isEmpty()) return;
+        int count = inventory.getStackInSlot(1).getCount() + remaining.getCount();
+        inventory.setStackInSlot(1, remaining.copyWithCount(count));
+    }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state,
                                   CombustionPowerInputBlockEntity input) {
@@ -41,8 +69,9 @@ public final class CombustionPowerInputBlockEntity extends BlockEntity {
             int duration = fuel.getBurnTime(null);
             if (duration > 0) {
                 ItemStack container = fuel.getCraftingRemainingItem();
+                if (!input.canReturn(container)) return;
                 input.inventory.extractItem(0, 1, false);
-                if (!container.isEmpty()) input.inventory.insertItem(1, container, false);
+                input.returnContainer(container);
                 input.burnRemaining = duration;
                 input.burnDuration = duration;
                 input.setChanged();

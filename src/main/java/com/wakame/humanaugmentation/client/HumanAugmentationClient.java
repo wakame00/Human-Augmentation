@@ -15,6 +15,7 @@ public final class HumanAugmentationClient {
     @SubscribeEvent
     public static void registerScreens(RegisterMenuScreensEvent event) {
         event.register(ModMenus.SURGERY.get(), SurgeryScreen::new);
+        event.register(ModMenus.DNA_ANALYZER.get(), DnaAnalyzerScreen::new);
     }
 
     @SubscribeEvent

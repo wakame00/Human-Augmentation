@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " E ",
+    "XTX",
+    " E "
+  ],
+  "key": {
+    "E": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "X": {
+      "item": "minecraft:dragon_breath"
+    },
+    "T": {
+      "item": "humanaugmentation:surgical_arm_t4"
+    }
+  },
+  "result": {
+    "id": "humanaugmentation:surgical_arm_t5",
+    "count": 1
+  }
+}

@@ -1,6 +1,1 @@
-{
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "minecraft:item/recovery_compass_00"
-  }
-}
+{"parent":"minecraft:item/generated","textures":{"layer0":"humanaugmentation:item/creative_combined_leg_preview"}}

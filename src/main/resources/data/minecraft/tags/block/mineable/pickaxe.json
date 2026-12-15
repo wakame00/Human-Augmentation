@@ -1,0 +1,25 @@
+{
+  "replace": false,
+  "values": [
+    "humanaugmentation:combustion_power_input",
+    "humanaugmentation:dna_analyzer",
+    "humanaugmentation:life_support_module",
+    "humanaugmentation:medical_frame",
+    "humanaugmentation:medical_frame_t2",
+    "humanaugmentation:medical_frame_t3",
+    "humanaugmentation:medical_frame_t4",
+    "humanaugmentation:medical_frame_t5",
+    "humanaugmentation:neural_control_module",
+    "humanaugmentation:precision_control_module",
+    "humanaugmentation:surgery_table",
+    "humanaugmentation:surgery_table_t2",
+    "humanaugmentation:surgery_table_t3",
+    "humanaugmentation:surgery_table_t4",
+    "humanaugmentation:surgery_table_t5",
+    "humanaugmentation:surgical_arm",
+    "humanaugmentation:surgical_arm_t2",
+    "humanaugmentation:surgical_arm_t3",
+    "humanaugmentation:surgical_arm_t4",
+    "humanaugmentation:surgical_arm_t5"
+  ]
+}
