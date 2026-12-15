@@ -1,1 +1,1 @@
-{"parent":"minecraft:item/generated","textures":{"layer0":"minecraft:block/brain_coral"}}
+{"parent":"minecraft:item/generated","textures":{"layer0":"humanaugmentation:item/natural_brain"}}

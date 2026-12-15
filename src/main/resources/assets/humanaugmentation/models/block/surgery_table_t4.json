@@ -1,1 +1,1 @@
-{"parent":"minecraft:block/cube_all","textures":{"all":"humanaugmentation:block/rugged_machine_side"}}
+{"parent":"minecraft:block/cube_bottom_top","textures":{"top":"humanaugmentation:block/surgery_table_t4_top","side":"humanaugmentation:block/surgery_table_t4","bottom":"humanaugmentation:block/rugged_machine_side"}}

@@ -1,1 +1,1 @@
-{"parent":"minecraft:block/cube_all","textures":{"all":"humanaugmentation:block/dna_analyzer_top"}}
+{"parent":"minecraft:block/cube_bottom_top","textures":{"top":"humanaugmentation:block/surgical_arm_t4_top","side":"humanaugmentation:block/surgical_arm_t4","bottom":"humanaugmentation:block/rugged_machine_side"}}

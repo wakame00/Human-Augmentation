@@ -27,6 +27,8 @@ public final class ModBlocks {
             BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_PURPLE).strength(6.0F).requiresCorrectToolForDrops()));
     public static final DeferredBlock<Block> SURGERY_TABLE_T4 = BLOCKS.register("surgery_table_t4", () -> new SurgeryTableBlock(
             BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_LIGHT_BLUE).strength(8.0F).requiresCorrectToolForDrops()));
+    public static final DeferredBlock<Block> SURGERY_TABLE_T5 = BLOCKS.register("surgery_table_t5", () -> new SurgeryTableBlock(
+            BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_PURPLE).strength(8.0F).requiresCorrectToolForDrops()));
     public static final DeferredItem<BlockItem> SURGERY_TABLE_ITEM = BLOCK_ITEMS.register("surgery_table", () ->
             new BlockItem(SURGERY_TABLE.get(), new Item.Properties()));
     public static final DeferredBlock<Block> MEDICAL_FRAME = simple("medical_frame");
@@ -39,6 +41,8 @@ public final class ModBlocks {
     public static final DeferredBlock<Block> LIFE_SUPPORT_MODULE = simple("life_support_module");
     public static final DeferredBlock<Block> MEDICAL_FRAME_T4 = simple("medical_frame_t4");
     public static final DeferredBlock<Block> SURGICAL_ARM_T4 = simple("surgical_arm_t4");
+    public static final DeferredBlock<Block> MEDICAL_FRAME_T5 = simple("medical_frame_t5");
+    public static final DeferredBlock<Block> SURGICAL_ARM_T5 = simple("surgical_arm_t5");
     public static final DeferredBlock<Block> NEURAL_CONTROL_MODULE = simple("neural_control_module");
     public static final DeferredBlock<Block> COMBUSTION_POWER_INPUT = BLOCKS.register("combustion_power_input", () ->
             new CombustionPowerInputBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(3.5F)
@@ -62,6 +66,9 @@ public final class ModBlocks {
     public static final DeferredItem<BlockItem> SURGERY_TABLE_T4_ITEM = blockItem("surgery_table_t4", SURGERY_TABLE_T4);
     public static final DeferredItem<BlockItem> MEDICAL_FRAME_T4_ITEM = blockItem("medical_frame_t4", MEDICAL_FRAME_T4);
     public static final DeferredItem<BlockItem> SURGICAL_ARM_T4_ITEM = blockItem("surgical_arm_t4", SURGICAL_ARM_T4);
+    public static final DeferredItem<BlockItem> SURGERY_TABLE_T5_ITEM = blockItem("surgery_table_t5", SURGERY_TABLE_T5);
+    public static final DeferredItem<BlockItem> MEDICAL_FRAME_T5_ITEM = blockItem("medical_frame_t5", MEDICAL_FRAME_T5);
+    public static final DeferredItem<BlockItem> SURGICAL_ARM_T5_ITEM = blockItem("surgical_arm_t5", SURGICAL_ARM_T5);
     public static final DeferredItem<BlockItem> NEURAL_CONTROL_MODULE_ITEM = blockItem("neural_control_module", NEURAL_CONTROL_MODULE);
     public static final DeferredItem<BlockItem> COMBUSTION_POWER_INPUT_ITEM =
             blockItem("combustion_power_input", COMBUSTION_POWER_INPUT);

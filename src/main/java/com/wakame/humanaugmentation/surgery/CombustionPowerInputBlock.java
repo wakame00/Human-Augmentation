@@ -6,7 +6,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.Containers;
 import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -56,8 +58,41 @@ public final class CombustionPowerInputBlock extends BaseEntityBlock {
     }
 
     @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState replacement, boolean moved) {
+        if (!level.isClientSide() && !state.is(replacement.getBlock())
+                && level.getBlockEntity(pos) instanceof CombustionPowerInputBlockEntity input) {
+            var inventory = input.inventory();
+            for (int slot = 0; slot < inventory.getSlots(); slot++) {
+                ItemStack drop = inventory.extractItem(slot, inventory.getStackInSlot(slot).getCount(), false);
+                if (!drop.isEmpty()) Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), drop);
+            }
+        }
+        super.onRemove(state, level, pos, replacement, moved);
+    }
+
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
+                                               BlockHitResult hit) {
+        if (!(level.getBlockEntity(pos) instanceof CombustionPowerInputBlockEntity input)) return InteractionResult.PASS;
+        if (!level.isClientSide()) {
+            if (player.isShiftKeyDown()) {
+                for (int slot : new int[]{1, 2, 0}) {
+                    ItemStack extracted = input.inventory().extractItem(slot,
+                            input.inventory().getStackInSlot(slot).getCount(), false);
+                    if (extracted.isEmpty()) continue;
+                    if (!player.getInventory().add(extracted)) player.drop(extracted, false);
+                    break;
+                }
+            } else player.displayClientMessage(Component.translatable("message.humanaugmentation.fuel_status",
+                    input.storedSp(), input.capacity()), true);
+        }
+        return InteractionResult.sidedSuccess(level.isClientSide());
+    }
+
+    @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
                                                Player player, InteractionHand hand, BlockHitResult hit) {
+        if (stack.isEmpty()) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         if (!(level.getBlockEntity(pos) instanceof CombustionPowerInputBlockEntity input)) {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }

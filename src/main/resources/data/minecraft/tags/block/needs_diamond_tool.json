@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "humanaugmentation:medical_frame_t4",
+    "humanaugmentation:medical_frame_t5",
+    "humanaugmentation:surgery_table_t4",
+    "humanaugmentation:surgery_table_t5",
+    "humanaugmentation:surgical_arm_t4",
+    "humanaugmentation:surgical_arm_t5"
+  ]
+}

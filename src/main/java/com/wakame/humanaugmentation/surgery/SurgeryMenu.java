@@ -11,6 +11,10 @@ import com.wakame.humanaugmentation.registry.ModAttachments;
 import com.wakame.humanaugmentation.registry.ModItems;
 import com.wakame.humanaugmentation.registry.ModMenus;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.SimpleContainer;
@@ -34,6 +38,12 @@ public final class SurgeryMenu extends AbstractContainerMenu {
     private static final int THIRD_LAYER_BONUS_PER_REGION = 2;
     private static final int THIRD_LAYER_BONUS_COUNT = BodyRegion.values().length * THIRD_LAYER_BONUS_PER_REGION;
     private static final int BODY_SLOT_COUNT = BASE_BODY_SLOT_COUNT + THIRD_LAYER_BONUS_COUNT;
+    public static final int EXECUTE_SURGERY = 101;
+    public static final int CANCEL_SURGERY = 102;
+    private final DataSlot plannedSlot = DataSlot.standalone();
+    private final DataSlot plannedCost = DataSlot.standalone();
+    private ItemStack plannedCarried = ItemStack.EMPTY;
+    private ItemStack plannedInstalled = ItemStack.EMPTY;
     private final ContainerData data;
     private final SimpleContainer bodySlots;
     private final Player player;
@@ -102,7 +112,8 @@ public final class SurgeryMenu extends AbstractContainerMenu {
                 @Override public boolean mayPlace(ItemStack stack) {
                     if (!isActive()) return false;
                     if (stack.getItem() instanceof AugmentationItem augmentation)
-                        return augmentation.tier() <= surgeryTier();
+                        return augmentation.tier() <= surgeryTier()
+                                && (layerIndex != 0 || augmentation.capacityCost() <= bodySlot.capacity());
                     if (isExtremityItem(stack)) return false;
                     return stack.getItem() instanceof BiologicalBodyPartItem part && part.bodySlot() == bodySlot;
                 }
@@ -112,31 +123,6 @@ public final class SurgeryMenu extends AbstractContainerMenu {
                     super.onTake(player, stack);
                     syncBodySlot(layerIndex, bodySlot);
                 }
-                });
-            }
-        }
-        for (BodyRegion region : BodyRegion.values()) {
-            for (int bonus = 0; bonus < THIRD_LAYER_BONUS_PER_REGION; bonus++) {
-                int index = thirdLayerBonusContainerIndex(region, bonus);
-                String key = thirdLayerBonusKey(region, bonus);
-                addSlot(new Slot(bodySlots, index, SurgeryLayout.thirdLayerBonusX(region, bonus),
-                        SurgeryLayout.thirdLayerBonusY(region, bonus)) {
-                    @Override public boolean isActive() {
-                        return detailOpen && selectedLayer == 2 && surgeryTier() >= 5 && selectedRegion == region;
-                    }
-                    @Override public boolean mayPlace(ItemStack stack) {
-                        return isActive() && stack.getItem() instanceof AugmentationItem augmentation
-                                && augmentation.tier() <= surgeryTier();
-                    }
-                    @Override public int getMaxStackSize() { return 1; }
-                    @Override public void setChanged() {
-                        super.setChanged();
-                        syncBonusSlot(index, key);
-                    }
-                    @Override public void onTake(Player player, ItemStack stack) {
-                        super.onTake(player, stack);
-                        syncBonusSlot(index, key);
-                    }
                 });
             }
         }
@@ -176,6 +162,34 @@ public final class SurgeryMenu extends AbstractContainerMenu {
                 }
             }
         }
+        for (BodyRegion region : BodyRegion.values()) {
+            for (int bonus = 0; bonus < THIRD_LAYER_BONUS_PER_REGION; bonus++) {
+                int index = thirdLayerBonusContainerIndex(region, bonus);
+                String key = thirdLayerBonusKey(region, bonus);
+                boolean singleLimb = isLimbPreviewLayout() && region.limb() != null;
+                int x = singleLimb ? 186 : SurgeryLayout.thirdLayerBonusX(region, bonus);
+                int y = singleLimb ? 110 + bonus * 18 : SurgeryLayout.thirdLayerBonusY(region, bonus);
+                addSlot(new Slot(bodySlots, index, x, y) {
+                    @Override public boolean isActive() {
+                        return detailOpen && selectedLayer == 2 && surgeryTier() >= 5
+                                && (selectedRegion == region || combinedLimbRegion(region));
+                    }
+                    @Override public boolean mayPlace(ItemStack stack) {
+                        return isActive() && stack.getItem() instanceof AugmentationItem augmentation
+                                && augmentation.tier() <= surgeryTier();
+                    }
+                    @Override public int getMaxStackSize() { return 1; }
+                    @Override public void setChanged() {
+                        super.setChanged();
+                        syncBonusSlot(index, key);
+                    }
+                    @Override public void onTake(Player player, ItemStack stack) {
+                        super.onTake(player, stack);
+                        syncBonusSlot(index, key);
+                    }
+                });
+            }
+        }
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 9; column++) {
                 addSlot(new Slot(inventory, column + row * 9 + 9,
@@ -184,7 +198,11 @@ public final class SurgeryMenu extends AbstractContainerMenu {
         }
         for (int column = 0; column < 9; column++) addSlot(new Slot(inventory, column,
                 SurgeryLayout.INVENTORY_X + column * 18, SurgeryLayout.HOTBAR_Y));
+        // Slot.index must match the body container index for preview and cost calculations.
         addDataSlots(data);
+        plannedSlot.set(-1);
+        addDataSlot(plannedSlot);
+        addDataSlot(plannedCost);
     }
 
     private static int indexInRegion(BodySlot target) {
@@ -447,6 +465,13 @@ public final class SurgeryMenu extends AbstractContainerMenu {
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
+        if (id == EXECUTE_SURGERY || id == CANCEL_SURGERY) {
+            if (player != this.player || player.level().isClientSide() || isPreviewTerminal()) return false;
+            if (id == CANCEL_SURGERY) clearPlan();
+            else executeSurgery(player);
+            return true;
+        }
+        clearPlan();
         if (id >= 200 && id < 200 + BODY_LAYER_COUNT) {
             int layer = id - 200;
             if (layer >= availableLayers()) return false;
@@ -460,6 +485,19 @@ public final class SurgeryMenu extends AbstractContainerMenu {
 
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
+        if (!stillValid(player) || index < 0 || index >= slots.size()) return ItemStack.EMPTY;
+        if (!isPreviewTerminal()) {
+            if (index < BODY_SLOT_COUNT) return ItemStack.EMPTY;
+            Slot source = slots.get(index);
+            if (!source.hasItem()) return ItemStack.EMPTY;
+            ItemStack stack = source.getItem();
+            ItemStack original = stack.copy();
+            int hotbar = BODY_SLOT_COUNT + 27;
+            if (!moveItemStackTo(stack, index < hotbar ? hotbar : BODY_SLOT_COUNT,
+                    index < hotbar ? slots.size() : hotbar, false)) return ItemStack.EMPTY;
+            if (stack.isEmpty()) source.set(ItemStack.EMPTY); else source.setChanged();
+            return original;
+        }
         Slot slot = slots.get(index);
         if (!slot.hasItem()) return ItemStack.EMPTY;
         ItemStack stack = slot.getItem();
@@ -483,7 +521,105 @@ public final class SurgeryMenu extends AbstractContainerMenu {
         return copy;
     }
 
-    @Override public boolean stillValid(Player player) { return true; }
+    public boolean isPreviewTerminal() { return isCreativeTerminal(tablePos); }
+
+    boolean isBodySlot(int index) { return index >= 0 && index < BODY_SLOT_COUNT; }
+
+    int plannedSurgerySlot() { return plannedSlot.get(); }
+
+    public boolean hasSurgeryPlan() { return isBodySlot(plannedSurgerySlot()); }
+
+    public int plannedSurgeryCost() { return plannedCost.get(); }
+
+    private void clearPlan() {
+        plannedSlot.set(-1);
+        plannedCost.set(0);
+        plannedCarried = ItemStack.EMPTY;
+        plannedInstalled = ItemStack.EMPTY;
+    }
+
+    private void feedback(String key, Object... args) {
+        player.displayClientMessage(Component.translatable("message.humanaugmentation." + key, args), false);
+    }
+
+    @Override
+    public void clicked(int index, int button, ClickType click, Player player) {
+        if (!stillValid(player)) return;
+        if (isPreviewTerminal() || index < 0 || index >= BODY_SLOT_COUNT) {
+            // Exclude vanilla drag/collect semantics from attached body inventory.
+            if (!isPreviewTerminal() && (click == ClickType.QUICK_CRAFT || click == ClickType.PICKUP_ALL)) return;
+            if (!player.level().isClientSide() && !isPreviewTerminal()) clearPlan();
+            super.clicked(index, button, click, player);
+            return;
+        }
+        if (button == 0 && click == ClickType.PICKUP && !player.level().isClientSide()) planSurgery(index);
+    }
+
+    private void planSurgery(int index) {
+        clearPlan();
+        Slot slot = slots.get(index);
+        ItemStack carried = getCarried();
+        ItemStack installed = slot.getItem();
+        if (!slot.isActive() || (!carried.isEmpty() && !slot.mayPlace(carried))
+                || (carried.isEmpty() && installed.isEmpty())) return;
+        if (!installed.isEmpty() && carried.getCount() > 1) {
+            feedback("surgery_split_stack");
+            return;
+        }
+        plannedSlot.set(index);
+        plannedCost.set(operationCost(slot, carried, installed));
+        plannedCarried = carried.copy();
+        plannedInstalled = installed.copy();
+    }
+
+    private int operationCost(Slot slot, ItemStack incoming, ItemStack outgoing) {
+        // A replacement is one operation. Removing an artificial part uses its own slot cost.
+        int cost = previewCost(slot, incoming.isEmpty() ? outgoing : incoming);
+        return cost > 0 ? cost : 100;
+    }
+
+    private void executeSurgery(Player player) {
+        int index = plannedSlot.get();
+        if (index < 0 || !stillValid(player)) {
+            clearPlan();
+            return;
+        }
+        Slot slot = slots.get(index);
+        ItemStack carried = getCarried();
+        ItemStack installed = slot.getItem();
+        ItemStack currentBody = createServerBody(player).getItem(slot.getContainerSlot());
+        int cost = operationCost(slot, carried, installed);
+        if (!slot.isActive() || (!carried.isEmpty() && !slot.mayPlace(carried))
+                || !ItemStack.matches(carried, plannedCarried) || !ItemStack.matches(installed, plannedInstalled)
+                || !ItemStack.matches(installed, currentBody) || cost != plannedCost.get()) {
+            clearPlan();
+            feedback("surgery_plan_changed");
+            if (!ItemStack.matches(installed, currentBody)) player.closeContainer();
+            return;
+        }
+        var input = SurgeryMultiblock.powerInput(player.level(), tablePos);
+        if (input == null || !input.consumeSp(cost)) {
+            feedback("surgery_power_short", cost);
+            return;
+        }
+        ItemStack replacement = carried.isEmpty() ? ItemStack.EMPTY : carried.copyWithCount(1);
+        ItemStack cursor = installed.isEmpty() ? carried.copy() : installed.copy();
+        if (installed.isEmpty() && !cursor.isEmpty()) cursor.shrink(1);
+        slot.set(replacement);
+        setCarried(cursor);
+        clearPlan();
+        broadcastChanges();
+    }
+
+    @Override
+    public boolean stillValid(Player player) {
+        if (player != this.player || !player.isAlive()) return false;
+        if (player.level().isClientSide()) return true;
+        if (isPreviewTerminal()) return player.getAbilities().instabuild;
+        return player instanceof ServerPlayer serverPlayer && SurgerySession.isAt(serverPlayer, tablePos)
+                && player.distanceToSqr(tablePos.getX() + 0.5, tablePos.getY() + 1.0, tablePos.getZ() + 0.5) <= 16.0
+                && SurgeryTableBlock.isReady(player.level(), tablePos);
+    }
 
     private static int augmentationMetabolism(net.minecraft.resources.ResourceLocation id) {
         return BuiltInRegistries.ITEM.getOptional(id)

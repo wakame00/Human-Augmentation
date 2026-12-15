@@ -174,3 +174,9 @@ idea {
         downloadJavadoc = true
     }
 }
+
+// Run the development GameTests with runGameTestServer without shipping their fixture in the mod JAR.
+tasks.named('jar', Jar) {
+    exclude 'com/wakame/humanaugmentation/gametest/**'
+    exclude 'data/humanaugmentation/structure/qa_cabin.nbt'
+}

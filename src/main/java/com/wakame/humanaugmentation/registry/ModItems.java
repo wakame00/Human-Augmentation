@@ -13,6 +13,7 @@ import com.wakame.humanaugmentation.dna.GenePurgeItem;
 import com.wakame.humanaugmentation.surgery.CreativeSurgeryTerminalItem;
 import com.wakame.humanaugmentation.surgery.CreativeLimbLayoutPreviewItem;
 import com.wakame.humanaugmentation.surgery.CreativeCombinedLegPreviewItem;
+import com.wakame.humanaugmentation.surgery.SurgeryCalibratorItem;
 import net.minecraft.world.item.Item;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredItem;
@@ -20,6 +21,9 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 
 public final class ModItems {
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(HumanAugmentation.MOD_ID);
+
+    public static final DeferredItem<Item> SURGERY_CALIBRATOR = ITEMS.register("surgery_calibrator",
+            () -> new SurgeryCalibratorItem(new Item.Properties().stacksTo(1)));
 
     public static final DeferredItem<Item> ARTIFICIAL_HEART = ITEMS.register("artificial_heart", () -> new ArtificialHeartItem(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<Item> ARTIFICIAL_LUNGS_T1 = augmentation("artificial_lungs_t1", BodySlot.LUNGS, 2, 8);

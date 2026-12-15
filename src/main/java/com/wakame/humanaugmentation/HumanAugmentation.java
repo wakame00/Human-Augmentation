@@ -66,6 +66,7 @@ public final class HumanAugmentation {
                 output.accept(ModItems.CREATIVE_SURGERY_TERMINAL.get());
                 output.accept(ModItems.CREATIVE_LIMB_LAYOUT_PREVIEW.get());
                 output.accept(ModItems.CREATIVE_COMBINED_LEG_PREVIEW.get());
+                output.accept(ModItems.SURGERY_CALIBRATOR.get());
                 output.accept(ModBlocks.SURGERY_TABLE_ITEM.get());
                 output.accept(ModBlocks.MEDICAL_FRAME_ITEM.get());
                 output.accept(ModBlocks.SURGICAL_ARM_ITEM.get());
@@ -82,6 +83,9 @@ public final class HumanAugmentation {
                 output.accept(ModBlocks.MEDICAL_FRAME_T4_ITEM.get());
                 output.accept(ModBlocks.SURGICAL_ARM_T4_ITEM.get());
                 output.accept(ModBlocks.NEURAL_CONTROL_MODULE_ITEM.get());
+                output.accept(ModBlocks.SURGERY_TABLE_T5_ITEM.get());
+                output.accept(ModBlocks.MEDICAL_FRAME_T5_ITEM.get());
+                output.accept(ModBlocks.SURGICAL_ARM_T5_ITEM.get());
                 output.accept(ModBlocks.DNA_ANALYZER_ITEM.get());
                 output.accept(ModBlocks.CREATIVE_FE_SOURCE_ITEM.get());
             }).build());
